@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>旅のしおり - 印刷プレビュー</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body.booklet-print-page {
+      margin: 0;
+      padding: 16px;
+      background: #efeae2;
+      color: #33383b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .newtab-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      width: 100%;
+      max-width: 760px;
+      background: #faf8f5;
+      border: 1px solid #dcd5c9;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(47, 52, 55, 0.08);
+    }
+    .newtab-print-btn {
+      background: #4f6d7a;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media print {
+      body.booklet-print-page {
+        padding: 0;
+        background: #ffffff;
+        display: block;
+      }
+      .newtab-bar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="booklet-print-page">
+  <div class="newtab-bar">
+    <span id="printTabTitle"><strong>📖 旅のしおり</strong></span>
+    <button type="button" class="newtab-print-btn" onclick="window.print()">🖨️ 印刷 / PDF保存</button>
+  </div>
+  <div id="printSheetsContainer"></div>
+
+  <script>
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.type !== "RENDER_BOOKLET_PRINT") return;
+
+      const titleEl = document.getElementById("printTabTitle");
+      const container = document.getElementById("printSheetsContainer");
+      if (titleEl) {
+        const sizeLabel = data.size === "mini" ? "A4二つ折り" : "A4縦";
+        titleEl.innerHTML = `<strong>📖 ${data.title || "旅のしおり"}</strong>（${sizeLabel}）`;
+      }
+      if (container) {
+        container.innerHTML = data.sheetsHtml || "";
+      }
+
+      // 用紙の向き（縦／横）を反映
+      let pageStyle = document.getElementById("dynamicPageSizeStyle");
+      if (!pageStyle) {
+        pageStyle = document.createElement("style");
+        pageStyle.id = "dynamicPageSizeStyle";
+        document.head.appendChild(pageStyle);
+      }
+      pageStyle.textContent =
+        data.size === "mini"
+          ? "@page { size: A4 landscape; margin: 0; }"
+          : "@page { size: A4 portrait; margin: 0; }";
+    });
+
+    // 読み込み完了を親ウィンドウ（app.js）に知らせる
+    if (window.opener) {
+      window.opener.postMessage({ type: "BOOKLET_PRINT_READY" }, "*");
+    }
+  </script>
+</body>
+</html>

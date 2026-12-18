@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅行プランナー</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0066cc">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="./icon-1.png">
+</head>
+<body>
+
+  <!-- 1. 最初の画面：これまでのプラン一覧 ＋ create new plan -->
+  <section id="portalScreen" class="portal-screen">
+    <h1 class="portal-title">旅行プランナー</h1>
+    <p class="portal-sub">これまでのプランを選択するか、新しく作成してください。</p>
+
+    <div id="planList" class="plan-list"></div>
+  </section>
+
+  <!-- 2. 新規作成画面：基本情報＋カレンダーで期間指定 -->
+  <section id="createScreen" class="create-screen is-hidden">
+    <div class="create-top">
+      <button type="button" id="backToPortalBtn" class="text-btn">&lt; 一覧に戻る</button>
+      <h2>新しいプラン</h2>
+    </div>
+
+    <form id="createForm">
+      <div class="field">
+        <label for="tripTitle">旅行名・行き先</label>
+        <input type="text" id="tripTitle" placeholder="例：京都・奈良旅行" required>
+      </div>
+
+      <!-- 選択モード切替（出発日 / 帰着日） -->
+      <div class="date-mode-box">
+        <button type="button" id="modeStartBtn" class="date-mode-btn is-active">
+          <span>出発日</span>
+          <strong id="startDisplay">未選択</strong>
+        </button>
+        <button type="button" id="modeEndBtn" class="date-mode-btn">
+          <span>帰着日</span>
+          <strong id="endDisplay">未選択</strong>
+        </button>
+      </div>
+
+      <!-- カレンダー本体 -->
+      <div class="calendar-box">
+        <div class="cal-header">
+          <button type="button" id="prevMonthBtn" class="cal-nav-btn" aria-label="前の月">&lt;</button>
+          <div id="calMonthLabel" class="cal-month-label"></div>
+          <button type="button" id="nextMonthBtn" class="cal-nav-btn" aria-label="次の月">&gt;</button>
+        </div>
+
+        <div id="calDowGrid" class="cal-grid"></div>
+        <div id="calDaysGrid" class="cal-grid"></div>
+
+        <p id="calHint" class="cal-hint">まずは「出発日」の日付をタップしてください。</p>
+      </div>
+
+      <button type="submit" id="submitPlanBtn" class="start-btn" disabled>この内容ではじめる</button>
+    </form>
+  </section>
+
+  <!-- 3. 選択・作成後に表示されるメインアプリ画面 -->
+  <div id="appShell" class="app-shell">
+    <header class="app-header">
+      <button type="button" id="switchPlanBtn" class="text-btn">&lt; プラン一覧</button>
+      <span id="headerPlanTitle" class="header-plan-title"></span>
+    </header>
+
+    <main class="app-main">
+      <div id="tripSummary" class="trip-summary"></div>
+
+      <section id="view-home" class="view active">
+        <!-- 参加者管理カード（ホーム画面） -->
+        <div class="card home-members-card">
+          <div class="members-header">
+            <h2 class="card-subtitle">参加者メンバー</h2>
+            <span class="member-count-badge" id="homeMemberCountBadge">1人</span>
+          </div>
+
+          <form id="addMemberForm" class="member-add-row">
+            <input
+              type="text"
+              id="newMemberNameInput"
+              placeholder="名前を入力（例：たろう）"
+              maxlength="20"
+              required
+            />
+            <button type="submit" class="btn-primary">追加</button>
+          </form>
+
+          <div id="homeMemberList" class="member-chip-list">
+            <!-- JSで参加者のチップを描画 -->
+          </div>
+        </div>
+        <!-- 1. 旅のサマリーダッシュボード（タップで各ページへ移動） -->
+  <div class="home-dashboard-grid">
+    <button type="button" class="dash-tile" data-jump="view-schedule">
+      <span class="dash-label">📅 予定</span>
+      <strong class="dash-value" id="homeDashScheduleCount">0件</strong>
+    </button>
+    <button type="button" class="dash-tile" data-jump="view-map">
+      <span class="dash-label">📍 スポット</span>
+      <strong class="dash-value" id="homeDashSpotCount">0件</strong>
+    </button>
+    <button type="button" class="dash-tile" data-jump="view-budget">
+      <span class="dash-label">💰 1人あたり予算</span>
+      <strong class="dash-value" id="homeDashPerPerson">¥0</strong>
+    </button>
+    <button type="button" class="dash-tile" data-jump="view-packing">
+      <span class="dash-label">🎒 持ち物準備</span>
+      <strong class="dash-value" id="homeDashPacking">0 / 0</strong>
+    </button>
+  </div>
+
+  <!-- 2. 旅の共有メモ・集合案内カード -->
+  <div class="card home-memo-card">
+    <div class="members-header">
+      <h2 class="card-subtitle">📝 旅の共有メモ・集合案内</h2>
+      <span class="home-memo-saved" id="homeMemoSavedBadge">入力で自動反映</span>
+    </div>
+    <textarea
+      id="homeTripMemoInput"
+      rows="3"
+      placeholder="例：10:00 京都駅中央口に集合！&#10;宿泊先：〇〇ホテル（予約番号：1234）"
+    ></textarea>
+  </div>
+
+  <!-- 紙媒体のしおり作成ボタン -->
+  <button type="button" id="openBookletModalBtn" class="btn-primary-full booklet-launch-btn">
+    📖 紙媒体のしおりを作成・印刷する
+  </button>
+
+  <!-- 3. 各機能クイック案内 -->
+  <div class="card home-guide-card">
+    <h2 class="card-subtitle">🧭 しおりメニュー案内</h2>
+    <div class="home-guide-list">
+      <button type="button" class="home-guide-item" data-jump="view-schedule">
+        <span class="guide-icon">📅</span>
+        <div class="guide-text">
+          <strong>スケジュール</strong>
+          <span>時間ごとの予定・タイムラインを作成</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+      <button type="button" class="home-guide-item" data-jump="view-map">
+        <span class="guide-icon">📍</span>
+        <div class="guide-text">
+          <strong>マップ・スポット</strong>
+          <span>行きたい場所や入場料・滞在メモを管理</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+      <button type="button" class="home-guide-item" data-jump="view-move">
+        <span class="guide-icon">🚃</span>
+        <div class="guide-text">
+          <strong>移動・ルート</strong>
+          <span>電車やバスの経路・運賃を記録</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+      <button type="button" class="home-guide-item" data-jump="view-budget">
+        <span class="guide-icon">💴</span>
+        <div class="guide-text">
+          <strong>予算・費用管理</strong>
+          <span>交通費・スポット代・その他出費を自動割り勘</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+      <button type="button" class="home-guide-item" data-jump="view-packing">
+        <span class="guide-icon">🎒</span>
+        <div class="guide-text">
+          <strong>持ち物・チェックリスト</strong>
+          <span>分類・必要日・対象者ごとに忘れ物チェック</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+      <button type="button" class="home-guide-item" data-jump="view-memories">
+        <span class="guide-icon">📷</span>
+        <div class="guide-text">
+          <strong>思い出アルバム</strong>
+          <span>予定とリンクして写真・動画・感想を記録</span>
+        </div>
+        <span class="guide-arrow">›</span>
+      </button>
+    </div>
+  </div>
+      </section>
+
+      <section id="view-schedule" class="view">
+        <h2>スケジュール</h2>
+
+        <!-- 旅行期間のみ選択できるカレンダー -->
+        <div class="schedule-cal-box">
+          <div class="cal-header">
+            <button type="button" id="schedPrevMonthBtn" class="cal-nav-btn" aria-label="前の月">&lt;</button>
+            <div id="schedMonthLabel" class="cal-month-label"></div>
+            <button type="button" id="schedNextMonthBtn" class="cal-nav-btn" aria-label="次の月">&gt;</button>
+          </div>
+
+          <div id="schedDowGrid" class="cal-grid"></div>
+          <div id="schedDaysGrid" class="cal-grid"></div>
+          <p id="schedCalHint" class="cal-hint">選択可能期間を確認してください。</p>
+        </div>
+
+        <!-- 選択した日のスケジュール編集ボックスと一覧 -->
+        <div id="schedDayPanel" class="sched-day-panel">
+          <div class="sched-day-header">
+            <h3 id="schedSelectedDateLabel" class="sched-day-title">日付を選択してください</h3>
+          </div>
+          
+          <!-- 「〜日付〜のスケジュール」のすぐ下に配置するシンプルな追加ボックス -->
+          <form id="schedSimpleForm" class="sched-simple-form">
+            <div class="sched-time-pair">
+              <input type="time" id="schedStartInput" class="sched-time-input" aria-label="開始時刻" required>
+              <span class="sched-tilde">〜</span>
+              <input type="time" id="schedEndInput" class="sched-time-input" aria-label="終了時刻（空なら線）">
+              <button type="button" id="schedClearEndBtn" class="sched-clear-end-btn" title="終了時間をクリアして線の予定にする">終了クリア</button>
+              
+            </div>
+            <div class="sched-text-row">
+              <input type="text" id="schedTextInput" class="sched-text-input" placeholder="予定を入力（終了なし＝線、あり＝幅）" required>
+              <button type="submit" class="sched-add-btn">追加</button>
+            </div>
+          </form>
+
+          <!-- 縦軸に時間が出るタイムライン表示エリア -->
+          <div id="schedTimelineWrap" class="sched-timeline-wrap">
+            <div id="schedTimelineAxis" class="sched-timeline-axis"></div>
+            <div id="schedTimelineBody" class="sched-timeline-body">
+              <div id="schedTimelineGrid" class="sched-timeline-grid"></div>
+              <div id="schedTimelineEvents" class="sched-timeline-events"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-map" class="view">
+        <h2>行き先・スポット</h2>
+
+        <!-- 一番上に配置する追加ボタン（押すと入力フォームが開く） -->
+        <button type="button" id="openSpotFormBtn" class="create-spot-btn">+ create new spot</button>
+
+        <!-- スポット追加・編集フォーム（初期は非表示） -->
+        <form id="spotForm" class="spot-form is-hidden">
+          <div class="spot-form-header">
+            <strong id="spotFormTitle">新しいスポットを追加</strong>
+            <button type="button" id="closeSpotFormBtn" class="spot-close-btn">閉じる</button>
+          </div>
+
+          <label class="spot-label">カテゴリ（タグ）</label>
+          <div id="spotTagSelector" class="spot-tag-selector">
+            <button type="button" class="spot-tag-option is-selected" data-tag="観光">🏛️ 観光</button>
+            <button type="button" class="spot-tag-option" data-tag="グルメ">🍽️ グルメ</button>
+            <button type="button" class="spot-tag-option" data-tag="カフェ">☕ カフェ</button>
+            <button type="button" class="spot-tag-option" data-tag="買い物">🛍️ 買い物</button>
+            <button type="button" class="spot-tag-option" data-tag="温泉">♨️ 温泉</button>
+            <button type="button" class="spot-tag-option" data-tag="お土産">🎁 お土産</button>
+          </div>
+
+          <label class="spot-label">名前（必須）</label>
+          <input type="text" id="spotNameInput" class="spot-input" placeholder="例：伏見稲荷大社" required>
+
+          <label class="spot-label">住所</label>
+          <input type="text" id="spotAddressInput" class="spot-input" placeholder="例：京都市伏見区深草薮之内町68">
+
+          <label class="spot-label">公式サイト等のURL</label>
+          <input type="url" id="spotSiteInput" class="spot-input" placeholder="https://...">
+
+          <label class="spot-label">Google Mapsのリンク</label>
+          <input type="url" id="spotMapUrlInput" class="spot-input" placeholder="https://maps.google.com/...">
+
+          <label class="spot-label">訪問日時（入力するとスケジュールに自動追加）</label>
+          <div class="spot-visit-row">
+            <select id="spotVisitDateSelect" class="spot-input">
+              <option value="">日付を選択（任意）</option>
+            </select>
+          </div>
+          <div class="sched-time-pair">
+            <input type="time" id="spotStartTimeInput" class="sched-time-input" aria-label="訪問開始時刻">
+            <span class="sched-tilde">〜</span>
+            <input type="time" id="spotEndTimeInput" class="sched-time-input" aria-label="訪問終了時刻">
+            <button type="button" id="spotClearTimeBtn" class="sched-clear-end-btn">時間クリア</button>
+          </div>
+
+          <label class="spot-label">費用（目安）</label>
+          <div class="spot-cost-wrap">
+            <input
+              type="number"
+              id="spotCostInput"
+              class="spot-input spot-cost-input"
+              inputmode="numeric"
+              min="0"
+              step="1"
+              placeholder="例：1500"
+            >
+            <span class="spot-cost-unit">円</span>
+          </div>
+
+          <label class="spot-label">営業時間と定休日</label>
+          <input type="text" id="spotHoursInput" class="spot-input" placeholder="例：9:00〜17:00（水曜定休）">
+
+          <label class="spot-label">メモ（見どころやしたいこと）</label>
+          <textarea id="spotMemoInput" class="spot-textarea" rows="3" placeholder="例：千本鳥居で写真を撮る、名物のいなり寿司を食べる"></textarea>
+
+          <button type="submit" class="spot-submit-btn">スポットを保存</button>
+        </form>
+
+        <!-- タグ絞り込みフィルター -->
+        <div id="spotFilterBar" class="spot-filter-bar">
+          <button type="button" class="spot-filter-btn is-active" data-filter="ALL">すべて</button>
+          <button type="button" class="spot-filter-btn" data-filter="観光">🏛️ 観光</button>
+          <button type="button" class="spot-filter-btn" data-filter="グルメ">🍽️ グルメ</button>
+          <button type="button" class="spot-filter-btn" data-filter="カフェ">☕ カフェ</button>
+          <button type="button" class="spot-filter-btn" data-filter="買い物">🛍️ 買い物</button>
+          <button type="button" class="spot-filter-btn" data-filter="温泉">♨️ 温泉</button>
+          <button type="button" class="spot-filter-btn" data-filter="お土産">🎁 お土産</button>
+        </div>
+
+        <!-- 行きたい場所一覧 -->
+        <div id="spotList" class="spot-list"></div>
+      </section>
+
+      <section id="view-move" class="view">
+        <h2>移動・ルート</h2>
+
+        <!-- 一番上に配置する追加ボタン -->
+        <button type="button" id="openMoveFormBtn" class="create-spot-btn">+ create new move</button>
+
+        <!-- 移動追加・編集フォーム（初期は非表示） -->
+        <form id="moveForm" class="spot-form is-hidden">
+          <div class="spot-form-header">
+            <strong id="moveFormTitle">新しい移動を追加</strong>
+            <button type="button" id="closeMoveFormBtn" class="spot-close-btn">閉じる</button>
+          </div>
+
+          <label class="spot-label">移動手段</label>
+          <div id="moveModeSelector" class="spot-tag-selector">
+            <button type="button" class="move-mode-option is-selected" data-mode="電車">🚃 電車</button>
+            <button type="button" class="move-mode-option" data-mode="バス">🚌 バス</button>
+            <button type="button" class="move-mode-option" data-mode="新幹線">🚄 新幹線</button>
+            <button type="button" class="move-mode-option" data-mode="車">🚗 車</button>
+            <button type="button" class="move-mode-option" data-mode="自転車">🚲 自転車</button>
+            <button type="button" class="move-mode-option" data-mode="徒歩">🚶 徒歩</button>
+          </div>
+
+          <label class="spot-label">出発地点（必須）</label>
+          <input type="text" id="moveOriginInput" class="spot-input" placeholder="例：京都駅" required>
+
+          <label class="spot-label">目的地（必須）</label>
+          <input type="text" id="moveDestInput" class="spot-input" placeholder="例：宇治駅" required>
+
+          <label class="spot-label">移動日・出発時間・到着時間（スケジュール連携）</label>
+          <select id="moveDateSelect" class="spot-input">
+            <option value="">日付を選択（スケジュール連携は任意）</option>
+          </select>
+          <div class="sched-time-pair">
+            <input type="time" id="moveDepartTimeInput" class="sched-time-input" aria-label="出発時間">
+            <span class="sched-tilde">〜</span>
+            <input type="time" id="moveArriveTimeInput" class="sched-time-input" aria-label="到着時間">
+            <button type="button" id="moveClearTimeBtn" class="sched-clear-end-btn">時間クリア</button>
+          </div>
+
+          <label class="spot-label">交通費（数字のみ・円固定）</label>
+          <div class="spot-cost-wrap">
+            <input
+              type="number"
+              id="moveFareInput"
+              class="spot-input spot-cost-input"
+              inputmode="numeric"
+              min="0"
+              step="1"
+              placeholder="例：240"
+            >
+            <span class="spot-cost-unit">円</span>
+          </div>
+
+          <label class="spot-label">乗り換え情報（ホーム番号・バス系統など）</label>
+          <input type="text" id="moveTransferInput" class="spot-input" placeholder="例：JR奈良線 8番線 / 205系統">
+
+          <label class="spot-label">座席の予約番号</label>
+          <input type="text" id="moveSeatInput" class="spot-input" placeholder="例：のぞみ123号 7号車 12番A席 / 予約番号 84920">
+
+          <label class="spot-label">メモ</label>
+          <textarea id="moveMemoInput" class="spot-textarea" rows="2" placeholder="例：ICカード残高確認、10分前にホームへ移動"></textarea>
+
+          <button type="submit" class="spot-submit-btn">移動を保存</button>
+        </form>
+
+        <!-- 移動手段フィルター -->
+        <div id="moveFilterBar" class="spot-filter-bar">
+          <button type="button" class="move-filter-btn is-active" data-filter="ALL">すべて</button>
+          <button type="button" class="move-filter-btn" data-filter="電車">🚃 電車</button>
+          <button type="button" class="move-filter-btn" data-filter="バス">🚌 バス</button>
+          <button type="button" class="move-filter-btn" data-filter="新幹線">🚄 新幹線</button>
+          <button type="button" class="move-filter-btn" data-filter="車">🚗 車</button>
+          <button type="button" class="move-filter-btn" data-filter="自転車">🚲 自転車</button>
+          <button type="button" class="move-filter-btn" data-filter="徒歩">🚶 徒歩</button>
+        </div>
+
+        <!-- 移動情報一覧 -->
+        <div id="moveList" class="spot-list"></div>
+      </section>
+
+      <!-- 2-1⑤ 予算・費用管理ビュー -->
+<section id="view-budget" class="view">
+  <header class="view-header">
+    <h1 class="view-title">予算・費用管理</h1>
+  </header>
+
+  <!-- 1. 全体サマリー＆割り勘設定カード -->
+  <div class="card budget-summary-card">
+    <div class="summary-row">
+      <div class="summary-box">
+        <span class="summary-label">総費用合計</span>
+        <strong class="summary-amount" id="totalExpenseDisplay">¥0</strong>
+      </div>
+      <div class="summary-box highlight">
+        <span class="summary-label">1人あたり（割り勘）</span>
+        <strong class="summary-amount" id="perPersonDisplay">¥0</strong>
+      </div>
+    </div>
+
+    <div class="split-control">
+      <span>旅行人数：</span>
+      <strong id="budgetMemberCountDisplay">1人</strong>
+      <span class="split-note" id="budgetMemberNamesNote">（ホーム画面で変更できます）</span>
+    </div>
+
+    <!-- カテゴリ別小計＆割り勘切替 -->
+    <div class="category-breakdown">
+      <div class="cat-item">
+        <div class="cat-left">
+          <span>🚃 移動・交通費</span>
+          <label class="split-toggle">
+            <input type="checkbox" id="splitMoveToggle" />
+            <span>割り勘する</span>
+          </label>
+        </div>
+        <span id="moveTotalDisplay">¥0（1人 ¥0）</span>
+      </div>
+
+      <div class="cat-item">
+        <div class="cat-left">
+          <span>📍 マップ・スポット費用</span>
+          <label class="split-toggle">
+            <input type="checkbox" id="splitSpotToggle" checked />
+            <span>割り勘する</span>
+          </label>
+        </div>
+        <span id="spotTotalDisplay">¥0（1人 ¥0）</span>
+      </div>
+
+      <div class="cat-item">
+        <div class="cat-left">
+          <span>🛍️ その他の出費</span>
+          <label class="split-toggle">
+            <input type="checkbox" id="splitOtherToggle" checked />
+            <span>割り勘する</span>
+          </label>
+        </div>
+        <span id="otherTotalDisplay">¥0（1人 ¥0）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. その他出費の追加ボタン＆フォーム -->
+  <button type="button" class="btn-primary-full" id="openExpenseModalBtn">
+    + その他の出費を追加
+  </button>
+
+  <div class="card expense-form-card is-hidden" id="expenseFormCard">
+    <h2 class="card-subtitle">その他の出費を登録</h2>
+    <form id="otherExpenseForm">
+      <div class="form-group">
+        <label for="expenseTitle">内容</label>
+        <input type="text" id="expenseTitle" placeholder="例：お土産、ランチ代、コインロッカー" required />
+      </div>
+
+      <div class="form-group">
+        <label for="expenseAmount">金額（円）</label>
+        <input type="number" id="expenseAmount" min="0" step="1" placeholder="例：2400" required />
+      </div>
+
+      <div class="form-group">
+        <label>使用者（複数選択可）</label>
+        <div class="payer-checkbox-group" id="payerCheckboxGroup">
+          <!-- ホームの参加者から自動生成 -->
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" id="cancelExpenseBtn">キャンセル</button>
+        <button type="submit" class="btn-primary">保存する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 3. 費用明細一覧（他ページ連動＋その他出費） -->
+  <div class="expense-list-header">
+    <h2>費用明細一覧</h2>
+    <span class="auto-sync-badge">他ページと自動連動中</span>
+  </div>
+  <div id="budgetExpenseList" class="expense-list"></div>
+</section>
+
+      <!-- 2-1⑥ 持ち物欄とチェックリストビュー -->
+<section id="view-packing" class="view">
+  <header class="view-header">
+    <h1 class="view-title">持ち物・チェックリスト</h1>
+  </header>
+
+  <!-- 進捗サマリーカード -->
+  <div class="card packing-summary-card">
+    <div class="packing-progress-top">
+      <span class="packing-progress-label">準備チェック進捗</span>
+      <strong class="packing-progress-count" id="packingProgressText">0 / 0 完了</strong>
+    </div>
+    <div class="packing-progress-bar-bg">
+      <div class="packing-progress-bar-fill" id="packingProgressBar" style="width: 0%;"></div>
+    </div>
+  </div>
+
+  <!-- 持ち物追加ボタン＆フォーム -->
+  <button type="button" class="btn-primary-full" id="openPackingFormBtn">
+    + 持ち物を追加
+  </button>
+
+  <div class="card packing-form-card is-hidden" id="packingFormCard">
+    <h2 class="card-subtitle" id="packingFormTitle">新しい持ち物を登録</h2>
+    <form id="packingAddForm">
+      <div class="form-group">
+        <label for="packingItemName">内容</label>
+        <input
+          type="text"
+          id="packingItemName"
+          placeholder="例：ヒートテック、常備薬、モバイルバッテリー"
+          required
+        />
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="packingCategorySelect">分類</label>
+          <select id="packingCategorySelect" required>
+            <option value="衣服類">👕 衣服類</option>
+            <option value="貴重品">💳 貴重品</option>
+            <option value="医薬品">💊 医薬品</option>
+            <option value="日用品">🧴 日用品</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="packingQtyInput">個数</label>
+          <input
+            type="text"
+            id="packingQtyInput"
+            placeholder="例：２、１箱、一式"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="packingDateSelect">必要になる日にち</label>
+          <select id="packingDateSelect">
+            <option value="">指定なし（全日程）</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="packingTargetSelect">対象者</label>
+          <select id="packingTargetSelect">
+            <!-- ホームの参加者から自動生成 -->
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="packing-initial-check">
+          <input type="checkbox" id="packingInitialChecked" />
+          <span>すでに準備済み（チェックONで登録）</span>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" id="cancelPackingFormBtn">キャンセル</button>
+        <button type="submit" class="btn-primary" id="packingSubmitBtn">追加する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 分類フィルターバー -->
+  <div class="packing-filter-bar" id="packingFilterBar">
+    <button type="button" class="packing-filter-btn is-active" data-category="ALL">すべて</button>
+    <button type="button" class="packing-filter-btn" data-category="衣服類">👕 衣服類</button>
+    <button type="button" class="packing-filter-btn" data-category="貴重品">💳 貴重品</button>
+    <button type="button" class="packing-filter-btn" data-category="医薬品">💊 医薬品</button>
+    <button type="button" class="packing-filter-btn" data-category="日用品">🧴 日用品</button>
+  </div>
+
+  <!-- チェックリスト一覧 -->
+  <div id="packingChecklist" class="packing-list"></div>
+</section>
+
+      <!-- 2-1⑦ 思い出欄ビュー -->
+<section id="view-memories" class="view">
+  <header class="view-header">
+    <h1 class="view-title">思い出アルバム</h1>
+  </header>
+
+  <!-- 1. 思い出を追加するボタン＆フォーム -->
+  <button type="button" class="btn-primary-full" id="openMemoryFormBtn">
+    + 思い出・写真・動画を記録する
+  </button>
+
+  <div class="card memory-form-card is-hidden" id="memoryFormCard">
+    <h2 class="card-subtitle" id="memoryFormTitle">思い出を記録</h2>
+    <form id="memoryAddForm">
+      <!-- 日付選択 -->
+      <div class="form-group">
+        <label for="memoryDateSelect">日付</label>
+        <select id="memoryDateSelect" required></select>
+      </div>
+
+      <!-- スケジュールとリンク（またはその他） -->
+      <div class="form-group">
+        <label for="memoryScheduleSelect">リンクする予定（スケジュール連携）</label>
+        <select id="memoryScheduleSelect" required>
+          <option value="OTHER">その他（自由入力）</option>
+        </select>
+      </div>
+
+      <!-- 「その他」選択時のタイトル入力欄 -->
+      <div class="form-group" id="memoryCustomTitleGroup">
+        <label for="memoryCustomTitleInput">場所・タイトル（その他の場合）</label>
+        <input
+          type="text"
+          id="memoryCustomTitleInput"
+          placeholder="例：旅のまとめ、偶然見つけたカフェ"
+        />
+      </div>
+
+      <!-- アプリ内カメラ撮影 ＆ メディア添付 -->
+      <div class="form-group">
+        <label>写真・動画（アプリ内で直接撮影 / 選択）</label>
+        <div class="memory-capture-buttons">
+          <label class="capture-btn photo">
+            📷 写真を撮る
+            <input
+              type="file"
+              id="memoryPhotoCameraInput"
+              accept="image/*"
+              capture="environment"
+              hidden
+            />
+          </label>
+          <label class="capture-btn video">
+            🎥 動画を撮る
+            <input
+              type="file"
+              id="memoryVideoCameraInput"
+              accept="video/*"
+              capture="environment"
+              hidden
+            />
+          </label>
+        </div>
+
+        <!-- PCブラウザ用ライブカメラプレビュー（通常は非表示） -->
+        <div class="webcam-box is-hidden" id="webcamBox">
+          <video id="webcamPreview" autoplay playsinline muted></video>
+          <div class="webcam-actions">
+            <button type="button" class="btn-primary" id="takeWebcamPhotoBtn">シャッターを切る</button>
+            <button type="button" class="btn-secondary" id="closeWebcamBtn">閉じる</button>
+          </div>
+        </div>
+
+        <!-- 撮影・選択したメディアのプレビュー -->
+        <div id="memoryMediaPreviewList" class="memory-media-preview-list"></div>
+      </div>
+
+      <!-- 感想コメント -->
+      <div class="form-group">
+        <label for="memoryNoteInput">感想・メモ</label>
+        <textarea
+          id="memoryNoteInput"
+          rows="3"
+          placeholder="その時の感想や楽しかったこと、食べたものなどを記録しよう"
+          required
+        ></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" id="cancelMemoryFormBtn">キャンセル</button>
+        <button type="submit" class="btn-primary" id="memorySubmitBtn">保存する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 2. 日付・種別フィルターバー -->
+  <div class="memory-filter-bar" id="memoryFilterBar">
+    <button type="button" class="memory-filter-btn is-active" data-filter="ALL">すべて</button>
+    <button type="button" class="memory-filter-btn" data-filter="SCHEDULE">📅 予定リンクのみ</button>
+    <button type="button" class="memory-filter-btn" data-filter="OTHER">✨ その他のみ</button>
+  </div>
+
+  <!-- 3. 思い出タイムライン一覧 -->
+  <div id="memoryList" class="memory-list"></div>
+</section>
+
+  </main>
+  </div>
+
+  <!-- 4. メイン画面でのみ表示される浮遊カプセル型フッター -->
+  <footer id="bottomBarWrap" class="bottom-bar-wrap">
+    <nav class="bottom-bar" aria-label="メインナビゲーション">
+      <button type="button" class="nav-tile is-active" data-target="view-home" aria-label="ホーム">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-schedule" aria-label="スケジュール">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-map" aria-label="マップ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-6-5.35-6-11a6 6 0 1 1 12 0c0 5.65-6 11-6 11z" />
+          <circle cx="12" cy="10" r="2.2" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-move" aria-label="移動">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="13" cy="4.5" r="1.8" />
+          <path d="M10.5 21l2-7 3 2.5V21" />
+          <path d="M7.5 13l3-3.5 3 2 2.5-2" />
+          <path d="M9 15.5l-2 5.5" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-budget" aria-label="費用">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 4l6 8 6-8" />
+          <path d="M12 12v9" />
+          <path d="M7 14h10" />
+          <path d="M7 17.5h10" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-packing" aria-label="持ち物">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="7" width="16" height="13" rx="2.5" />
+          <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          <path d="M8 7v13M16 7v13" />
+        </svg>
+      </button>
+      <button type="button" class="nav-tile" data-target="view-memories" aria-label="写真">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8h3l1.5-2.5h7L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
+          <circle cx="12" cy="14" r="3.5" />
+        </svg>
+      </button>
+    </nav>
+  </footer>
+
+  <!-- 5. 紙媒体しおり作成・プレビュー画面 -->
+  <div id="bookletOverlay" class="booklet-overlay is-hidden" aria-hidden="true">
+    <div class="booklet-toolbar no-print">
+      <div class="booklet-toolbar-top">
+        <button type="button" id="closeBookletBtn" class="text-btn">✕ 閉じる</button>
+        <strong>📖 紙のしおり作成</strong>
+        <button type="button" id="printBookletBtn" class="btn-primary booklet-print-btn">🖨️ 印刷 / PDF</button>
+      </div>
+
+      <div class="booklet-controls">
+        <!-- 用途選択 -->
+        <div class="booklet-control-group">
+          <span class="booklet-control-label">用途</span>
+          <div class="booklet-seg">
+            <button type="button" class="booklet-seg-btn is-active" data-booklet-mode="guide">当日メモ用</button>
+            <button type="button" class="booklet-seg-btn" data-booklet-mode="album">思い出アルバム用</button>
+          </div>
+        </div>
+
+        <!-- サイズ選択 -->
+        <div class="booklet-control-group">
+          <span class="booklet-control-label">サイズ</span>
+          <div class="booklet-seg">
+            <button type="button" class="booklet-seg-btn is-active" data-booklet-size="a4">大きめ（A4縦）</button>
+            <button type="button" class="booklet-seg-btn" data-booklet-size="mini">小さめ（A4二つ折り）</button>
+          </div>
+        </div>
+
+        <!-- メモ欄スタイル＆面付け -->
+        <div class="booklet-control-row">
+          <label class="booklet-inline-field">
+            <span>巻末メモ：</span>
+            <select id="bookletMemoStyle">
+              <option value="lined">横罫線</option>
+              <option value="grid">方眼</option>
+              <option value="plain">無地</option>
+            </select>
+          </label>
+          <label class="booklet-inline-field" id="bookletImposeWrap" style="display:none;">
+            <input type="checkbox" id="bookletImposeCheck" checked>
+            <span>折って本になるページ順（中綴じ）</span>
+          </label>
+        </div>
+
+        <!-- 掲載項目のON/OFF -->
+        <details class="booklet-details">
+          <summary>掲載する項目・表紙文言をカスタマイズ</summary>
+          <div class="booklet-customize-body">
+            <label class="booklet-sub-input">
+              <span>表紙サブタイトル：</span>
+              <input type="text" id="bookletSubtitleInput" placeholder="例：〜 旅のしおり 〜">
+            </label>
+            <div class="booklet-checks">
+              <label><input type="checkbox" id="bkIncMemo" checked> 共有メモ・集合案内</label>
+              <label><input type="checkbox" id="bkIncSchedule" checked> スケジュール</label>
+              <label><input type="checkbox" id="bkIncMove" checked> 移動・座席番号</label>
+              <label><input type="checkbox" id="bkIncSpot" checked> スポット一覧</label>
+              <label><input type="checkbox" id="bkIncBudget" checked> 予算・割り勘</label>
+              <label><input type="checkbox" id="bkIncPacking" checked> 持ち物リスト</label>
+              <label><input type="checkbox" id="bkIncMemories" checked> 思い出写真・感想</label>
+              <label><input type="checkbox" id="bkIncEndMemo" checked> 巻末の広めメモ欄</label>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- プレビュー＆印刷対象エリア -->
+    <div id="bookletPreviewArea" class="booklet-preview-area"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
