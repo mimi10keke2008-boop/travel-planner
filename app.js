@@ -1,5 +1,7 @@
+const STORAGE_KEY = "travel_planner_state_v1";
+
 // 初期プランデータ（必要に応じて追加・変更してください）
-let plans = [
+const DEFAULT_PLANS = [
   {
     id: 1,
     title: "京都・宇治 1泊2日",
@@ -13,6 +15,13 @@ let plans = [
     endDate: "2026-12-27"
   }
 ];
+
+let plans = loadState(DEFAULT_PLANS);
+
+if (!Array.isArray(plans)) {
+  plans = DEFAULT_PLANS;
+}
+
 // 画面要素
 const portalScreen = document.getElementById("portalScreen");
 const createScreen = document.getElementById("createScreen");
@@ -349,6 +358,7 @@ function buildPlanCard(plan, options = {}) {
     okBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       plans = plans.filter((item) => item.id !== plan.id);
+      saveState(plans);
       renderPlanList();
     });
 
@@ -1166,6 +1176,7 @@ function renderScheduleForDate(dateStr) {
       currentPlan.schedules[dateStr] = (currentPlan.schedules[dateStr] || []).filter(
         (entry) => entry.id !== item.id
       );
+      saveState(plans);
       renderScheduleForDate(dateStr);
       schedTextInput.focus();
     });
@@ -1179,6 +1190,7 @@ function renderScheduleForDate(dateStr) {
       currentPlan.schedules[dateStr] = (currentPlan.schedules[dateStr] || []).filter(
         (entry) => entry.id !== item.id
       );
+      saveState(plans);
       renderScheduleForDate(dateStr);
     });
 
@@ -1238,6 +1250,7 @@ schedSimpleForm.addEventListener("submit", (e) => {
 
   schedTextInput.value = "";
   schedEndInput.value = "";
+  saveState(plans);
   renderScheduleForDate(selectedScheduleDate);
 });
 
@@ -1353,7 +1366,7 @@ function initMapTab(plan) {
 function openSpotForm(spot = null) {
   populateSpotDateOptions(currentPlan);
   spotForm.reset();
-
+//=========================================================
   if (spot) {
     editingSpotId = spot.id;
     spotFormTitle.textContent = "スポットを編集";
@@ -1435,6 +1448,7 @@ function renderSpotList() {
       const prevDate = spot.visitDate;
       currentPlan.spots = (currentPlan.spots || []).filter((s) => s.id !== spot.id);
       syncSpotToSchedule({ ...spot, visitDate: "", startTime: "", endTime: "" }, prevDate);
+      saveState(plans);
       renderSpotList();
     });
 
@@ -1480,7 +1494,7 @@ function renderSpotList() {
       p.textContent = `💴 費用：${formattedCost}円`;
       details.appendChild(p);
     }
-
+//===========================================================
     if (spot.memo) {
       const p = document.createElement("p");
       p.className = "spot-memo-box";
@@ -1530,6 +1544,8 @@ if (closeSpotFormBtn) {
   closeSpotFormBtn.addEventListener("click", () => {
     spotForm.classList.add("is-hidden");
     editingSpotId = null;
+    saveState(plans);
+    renderSpotList();
   });
 }
 
@@ -1657,7 +1673,7 @@ function buildGoogleMapsRouteUrl(move) {
 
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
-
+//======================================================
 function populateMoveDateOptions(plan) {
   if (!moveDateSelect) return;
   const currentVal = moveDateSelect.value;
@@ -1772,7 +1788,7 @@ function renderMoveList() {
     moveListEl.appendChild(empty);
     return;
   }
-
+//==========================================================
   filtered.forEach((move) => {
     const meta = MOVE_MODE_META[move.mode] || MOVE_MODE_META["電車"];
     const routeUrl = buildGoogleMapsRouteUrl(move);
@@ -1807,6 +1823,7 @@ function renderMoveList() {
       const prevDate = move.moveDate;
       currentPlan.moves = (currentPlan.moves || []).filter((m) => m.id !== move.id);
       syncMoveToSchedule({ ...move, moveDate: "", departTime: "", arriveTime: "" }, prevDate);
+      saveState(plans);
       renderMoveList();
     });
 
@@ -1882,7 +1899,7 @@ function renderMoveList() {
     moveListEl.appendChild(card);
   });
 }
-
+//===========================================================
 if (openMoveFormBtn) {
   openMoveFormBtn.addEventListener("click", () => openMoveForm(null));
 }
@@ -1984,6 +2001,7 @@ if (moveForm) {
 
     moveForm.classList.add("is-hidden");
     editingMoveId = null;
+    saveState(plans);
     renderMoveList();
   });
 }
@@ -2048,6 +2066,7 @@ createForm.addEventListener("submit", (e) => {
   };
 
   plans.unshift(newPlan);
+  saveState(plans);
   openAppWithPlan(newPlan);
 });
 
@@ -2083,11 +2102,7 @@ navButtons.forEach((btn) => {
     if (targetId === "view-memories" && typeof initMemoriesTab === "function") {
       initMemoriesTab(currentPlan);
     }
-
-    views.forEach((view) => {
-      view.classList.toggle("active", view.id === targetId);
-    });
-
+//==========================================================
     views.forEach((view) => {
       view.classList.toggle("active", view.id === targetId);
     });
@@ -2143,6 +2158,7 @@ function renderHomeMembers() {
       delBtn.textContent = "×";
       delBtn.addEventListener("click", () => {
         currentPlan.members.splice(idx, 1);
+        saveState(plans);
         renderHomeMembers();
         renderBudgetView();
       });
@@ -2172,6 +2188,7 @@ function renderHomeMembers() {
 
       members.push(newName);
       nameInput.value = "";
+      saveState(plans);
       renderHomeMembers();
       renderBudgetView();
     });
@@ -2273,7 +2290,7 @@ function calcPerPersonAmount(amount, divisorCount, shouldSplit) {
   }
   return amount;
 }
-
+//============================================================
 function renderBudgetView() {
   if (!currentPlan) return;
   const listEl = document.getElementById("budgetExpenseList");
@@ -2398,6 +2415,7 @@ function renderBudgetView() {
       currentPlan.otherExpenses = (currentPlan.otherExpenses || []).filter(
         (x) => x.id !== targetId
       );
+      saveState(plans);
       renderBudgetView();
     });
   });
@@ -2413,7 +2431,12 @@ function renderBudgetView() {
   const expenseForm = document.getElementById("otherExpenseForm");
 
   [splitMoveEl, splitSpotEl, splitOtherEl].forEach((el) => {
-    if (el) el.addEventListener("change", renderBudgetView);
+    if (el) {
+      el.addEventListener("change", () => {
+        renderBudgetView();
+        saveState(plans);
+    });
+   }
   });
 
   if (openBtn && formCard) {
@@ -2451,6 +2474,7 @@ function renderBudgetView() {
 
       expenseForm.reset();
       formCard.classList.add("is-hidden");
+      saveState(plans);
       renderBudgetView();
     });
   }
@@ -2593,6 +2617,7 @@ function renderPackingChecklist() {
     checkbox.checked = Boolean(item.checked);
     checkbox.addEventListener("change", () => {
       item.checked = checkbox.checked;
+      saveState(plans);
       renderPackingChecklist();
     });
 
@@ -2666,6 +2691,7 @@ function renderPackingChecklist() {
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
       currentPlan.packingItems = (currentPlan.packingItems || []).filter((x) => x.id !== item.id);
+      saveState(plans);
       renderPackingChecklist();
     });
 
@@ -2676,7 +2702,7 @@ function renderPackingChecklist() {
     listEl.appendChild(card);
   });
 }
-
+//=============================================================
 (function setupPackingEvents() {
   const openBtn = document.getElementById("openPackingFormBtn");
   const formCard = document.getElementById("packingFormCard");
@@ -2738,6 +2764,7 @@ function renderPackingChecklist() {
 
       resetPackingFormUI();
       formCard.classList.add("is-hidden");
+      saveState(plans);
       renderPackingChecklist();
     });
   }
@@ -2760,6 +2787,7 @@ function renderPackingChecklist() {
         if (currentPlan) {
           populatePackingFormOptions(currentPlan);
           renderPackingChecklist();
+          saveState(plans);
         }
       });
     }
@@ -2868,7 +2896,7 @@ function renderDraftMemoryMedia() {
       img.alt = "撮影した写真";
       wrap.appendChild(img);
     }
-
+//======================================================
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "memory-preview-remove";
@@ -2994,6 +3022,7 @@ function renderMemoryList() {
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
       currentPlan.memories = (currentPlan.memories || []).filter((x) => x.id !== mem.id);
+      saveState(plans);
       renderMemoryList();
     });
 
@@ -3071,7 +3100,7 @@ function renderMemoryList() {
     if (titleEl) titleEl.textContent = "思い出を記録";
     if (submitEl) submitEl.textContent = "保存する";
   };
-
+//=========================================================
   if (openBtn && formCard) {
     openBtn.addEventListener("click", () => {
       resetMemoryFormUI();
@@ -3195,6 +3224,7 @@ function renderMemoryList() {
 
     resetMemoryFormUI();
     formCard.classList.add("is-hidden");
+    saveState(plans);
     renderMemoryList();
   });
 
@@ -3269,7 +3299,7 @@ function renderHomeDashboard() {
   const checked = packing.filter((x) => x.checked).length;
   const packingEl = document.getElementById("homeDashPacking");
   if (packingEl) packingEl.textContent = `${checked} / ${packing.length}`;
-
+//=============================================================
   // 5. 共有メモの反映
   const memoInput = document.getElementById("homeTripMemoInput");
   if (memoInput) {
@@ -3288,6 +3318,7 @@ function renderHomeDashboard() {
     memoInput.addEventListener("input", () => {
       if (!currentPlan) return;
       currentPlan.tripMemo = memoInput.value;
+      saveState(plans);
       if (savedBadge) savedBadge.textContent = "保存済み ✓";
     });
   }
@@ -3389,7 +3420,7 @@ function renderHomeDashboard() {
     const schedules = plan.schedules || {}; // { "YYYY-MM-DD": [...] }
     const spots = Array.isArray(plan.spots) ? plan.spots : [];
     const moves = Array.isArray(plan.moves) ? plan.moves : [];
-    const packings = Array.isArray(plan.packings) ? plan.packings : [];
+    const packings = Array.isArray(plan.packingItems) ? plan.packingItems : [];
     const memories = Array.isArray(plan.memories) ? plan.memories : [];
     const otherExpenses = Array.isArray(plan.otherExpenses) ? plan.otherExpenses : [];
     const dayDates = getDateRangeList(plan.startDate, plan.endDate);
@@ -3436,7 +3467,7 @@ function renderHomeDashboard() {
         </div>
       </div>
     `);
-
+//==========================================================
     // --- 当日メモ用：日程・移動ページ ---
     if (state.mode === "guide" && (state.incSchedule || state.incMove)) {
       const targetDates = dayDates.length ? dayDates : Object.keys(schedules);
@@ -3703,7 +3734,7 @@ function renderHomeDashboard() {
           .join("");
       }
     }
-
+//===========================================================
 
   window.addEventListener("resize", () => {
     if (!overlay.classList.contains("is-hidden")) {
@@ -3839,12 +3870,6 @@ function renderHomeDashboard() {
     });
   });
 
-  window.addEventListener("resize", () => {
-    if (!overlay.classList.contains("is-hidden")) {
-      fitBookletPreviewScale();
-    }
-  });
-
 })();
 
 if ("serviceWorker" in navigator) {
@@ -3854,8 +3879,6 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
-
-const STORAGE_KEY = "travel_planner_state_v1";
 
 function saveState(state) {
   try {
@@ -3870,7 +3893,7 @@ function saveState(state) {
     return false;
   }
 }
-
+//===================================================
 function loadState(fallbackState) {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -3910,6 +3933,14 @@ function importStateJson(jsonText, onLoaded) {
     return false;
   }
 }
+
+window.TravelStorage = {
+  STORAGE_KEY,
+  saveState,
+  loadState,
+  exportStateJson,
+  importStateJson
+};
 
 // 初期描画
 renderPlanList();
