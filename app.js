@@ -93,7 +93,8 @@ const SPOT_TAG_META = {
   "カフェ": { icon: "☕", color: "#7c5234", bg: "#f5ede8" },
   "買い物": { icon: "🛍️", color: "#8c3b72", bg: "#f7eaf3" },
   "温泉": { icon: "♨️", color: "#b83227", bg: "#fdecea" },
-  "お土産": { icon: "🎁", color: "#2e7d52", bg: "#e8f5ee" }
+  "お土産": { icon: "🎁", color: "#2e7d52", bg: "#e8f5ee" },
+  "その他": { icon: "📦", color: "#6d4c41", bg: "#f5f5f5" }
 };
 
 // 移動手段ごとのアイコン・色・Google Maps travelmode 定義
@@ -103,7 +104,8 @@ const MOVE_MODE_META = {
   "新幹線": { icon: "🚄", color: "#283593", bg: "#e8eaf6", gmMode: "transit" },
   "車": { icon: "🚗", color: "#d84315", bg: "#fbe9e7", gmMode: "driving" },
   "自転車": { icon: "🚲", color: "#2e7d32", bg: "#e8f5e9", gmMode: "bicycling" },
-  "徒歩": { icon: "🚶", color: "#5d4037", bg: "#efebe9", gmMode: "walking" }
+  "徒歩": { icon: "🚶", color: "#5d4037", bg: "#efebe9", gmMode: "walking" },
+  "その他": { icon: "📦", color: "#6d4c41", bg: "#f5f5f5", gmMode: "driving" }
 };
 
 // 移動画面要素
@@ -2472,7 +2474,8 @@ const PACKING_CATEGORY_META = {
   "衣服類": { icon: "👕", color: "#1565c0", bg: "#e3f2fd" },
   "貴重品": { icon: "💳", color: "#b26a00", bg: "#fff8e1" },
   "医薬品": { icon: "💊", color: "#c62828", bg: "#ffebee" },
-  "日用品": { icon: "🧴", color: "#2e7d32", bg: "#e8f5e9" }
+  "日用品": { icon: "🧴", color: "#2e7d32", bg: "#e8f5e9" },
+  "その他": { icon: "📦", color: "#6a1b9a", bg: "#f3e5f5" }
 };
 
 let activePackingCategory = "ALL";
@@ -2877,6 +2880,30 @@ function renderDraftMemoryMedia() {
 
     wrap.appendChild(delBtn);
     previewList.appendChild(wrap);
+  });
+}
+
+function bindMemoryInputs(onFilesSelected) {
+  const ids = [
+    "memoryPhotoCameraInput",
+    "memoryPhotoLibraryInput",
+    "memoryVideoCameraInput",
+    "memoryVideoLibraryInput"
+  ];
+
+  ids.forEach((id) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+
+    input.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      onFilesSelected(files, id);
+
+      // 同じ写真を連続で選び直せるようにリセット
+      e.target.value = "";
+    });
   });
 }
 
@@ -3826,6 +3853,62 @@ if ("serviceWorker" in navigator) {
       console.error("SW registration failed:", err);
     });
   });
+}
+
+const STORAGE_KEY = "travel_planner_state_v1";
+
+function saveState(state) {
+  try {
+    const payload = JSON.stringify({
+      savedAt: new Date().toISOString(),
+      data: state
+    });
+    localStorage.setItem(STORAGE_KEY, payload);
+    return true;
+  } catch (err) {
+    console.error("saveState failed:", err);
+    return false;
+  }
+}
+
+function loadState(fallbackState) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallbackState;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !("data" in parsed)) {
+      return fallbackState;
+    }
+    return parsed.data;
+  } catch (err) {
+    console.error("loadState failed:", err);
+    return fallbackState;
+  }
+}
+
+function exportStateJson() {
+  const raw = localStorage.getItem(STORAGE_KEY) || "{}";
+  const blob = new Blob([raw], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "travel-planner-backup.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importStateJson(jsonText, onLoaded) {
+  try {
+    const parsed = JSON.parse(jsonText);
+    const data = parsed && typeof parsed === "object" && "data" in parsed ? parsed.data : parsed;
+    if (!data || typeof data !== "object") throw new Error("Invalid backup format");
+    saveState(data);
+    if (typeof onLoaded === "function") onLoaded(data);
+    return true;
+  } catch (err) {
+    console.error("importStateJson failed:", err);
+    return false;
+  }
 }
 
 // 初期描画

@@ -260,6 +260,7 @@
             <button type="button" class="spot-tag-option" data-tag="買い物">🛍️ 買い物</button>
             <button type="button" class="spot-tag-option" data-tag="温泉">♨️ 温泉</button>
             <button type="button" class="spot-tag-option" data-tag="お土産">🎁 お土産</button>
+            <button type="button" class="spot-tag-option" data-tag="その他">📦 その他</button>
           </div>
 
           <label class="spot-label">名前（必須）</label>
@@ -319,6 +320,7 @@
           <button type="button" class="spot-filter-btn" data-filter="買い物">🛍️ 買い物</button>
           <button type="button" class="spot-filter-btn" data-filter="温泉">♨️ 温泉</button>
           <button type="button" class="spot-filter-btn" data-filter="お土産">🎁 お土産</button>
+          <button type="button" class="spot-filter-btn" data-filter="その他">📦 その他</button>
         </div>
 
         <!-- 行きたい場所一覧 -->
@@ -346,6 +348,7 @@
             <button type="button" class="move-mode-option" data-mode="車">🚗 車</button>
             <button type="button" class="move-mode-option" data-mode="自転車">🚲 自転車</button>
             <button type="button" class="move-mode-option" data-mode="徒歩">🚶 徒歩</button>
+            <button type="button" class="move-mode-option" data-mode="その他">📦 その他</button>
           </div>
 
           <label class="spot-label">出発地点（必須）</label>
@@ -400,6 +403,7 @@
           <button type="button" class="move-filter-btn" data-filter="車">🚗 車</button>
           <button type="button" class="move-filter-btn" data-filter="自転車">🚲 自転車</button>
           <button type="button" class="move-filter-btn" data-filter="徒歩">🚶 徒歩</button>
+          <button type="button" class="move-filter-btn" data-filter="その他">📦 その他</button>
         </div>
 
         <!-- 移動情報一覧 -->
@@ -511,7 +515,7 @@
       <!-- 2-1⑥ 持ち物欄とチェックリストビュー -->
 <section id="view-packing" class="view">
   <header class="view-header">
-    <h1 class="view-title">持ち物・チェックリスト</h1>
+    <h1 class="view-title">持ち物チェックリスト</h1>
   </header>
 
   <!-- 進捗サマリーカード -->
@@ -551,6 +555,7 @@
             <option value="貴重品">💳 貴重品</option>
             <option value="医薬品">💊 医薬品</option>
             <option value="日用品">🧴 日用品</option>
+            <option value="その他">📦 その他</option>
           </select>
         </div>
 
@@ -602,6 +607,7 @@
     <button type="button" class="packing-filter-btn" data-category="貴重品">💳 貴重品</button>
     <button type="button" class="packing-filter-btn" data-category="医薬品">💊 医薬品</button>
     <button type="button" class="packing-filter-btn" data-category="日用品">🧴 日用品</button>
+    <button type="button" class="packing-filter-btn" data-category="その他">📦 その他</button>
   </div>
 
   <!-- チェックリスト一覧 -->
@@ -651,7 +657,7 @@
         <label>写真・動画（アプリ内で直接撮影 / 選択）</label>
         <div class="memory-capture-buttons">
           <label class="capture-btn photo">
-            📷 写真を撮る
+          📷 写真を撮る
             <input
               type="file"
               id="memoryPhotoCameraInput"
@@ -660,6 +666,18 @@
               hidden
             />
           </label>
+
+          <label class="capture-btn photo">
+            🖼️ 写真を選ぶ
+            <input
+              type="file"
+              id="memoryPhotoLibraryInput"
+              accept="image/*"
+              multiple
+              hidden
+            />
+          </label>
+
           <label class="capture-btn video">
             🎥 動画を撮る
             <input
@@ -667,6 +685,17 @@
               id="memoryVideoCameraInput"
               accept="video/*"
               capture="environment"
+              hidden
+            />
+          </label>
+
+          <label class="capture-btn video">
+            🎬 動画を選ぶ
+            <input
+              type="file"
+              id="memoryVideoLibraryInput"
+              accept="video/*"
+              multiple
               hidden
             />
           </label>
@@ -738,11 +767,14 @@
         </svg>
       </button>
       <button type="button" class="nav-tile" data-target="view-move" aria-label="移動">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="13" cy="4.5" r="1.8" />
-          <path d="M10.5 21l2-7 3 2.5V21" />
-          <path d="M7.5 13l3-3.5 3 2 2.5-2" />
-          <path d="M9 15.5l-2 5.5" />
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4.5" y="2" width="15" height="15.5" rx="3" />
+          <path d="M8.8 5.2h6.4" />
+          <rect x="6.8" y="8" width="10.4" height="5" rx="1.2" />
+          <circle cx="8.3" cy="15.1" r="1.15" fill="currentColor" stroke="none" />
+          <circle cx="15.7" cy="15.1" r="1.15" fill="currentColor" stroke="none" />
+          <path d="M7.5 18l-3 3.5" />
+          <path d="M16.5 18l3 3.5" />
         </svg>
       </button>
       <button type="button" class="nav-tile" data-target="view-budget" aria-label="費用">

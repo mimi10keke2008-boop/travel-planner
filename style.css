@@ -1589,6 +1589,9 @@ body {
   border: 1px solid #d0d7de;
   background: #f8fafc;
   color: #1e293b;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .capture-btn.photo {
