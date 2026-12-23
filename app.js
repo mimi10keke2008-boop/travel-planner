@@ -772,6 +772,7 @@ function openAppWithPlan(plan) {
   navButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.target === "view-home"));
   window.scrollTo(0, 0);
 
+  initHomeTab(plan);
   initScheduleTab(plan);
   initMapTab(plan);
   initMoveTab(plan);
@@ -3311,6 +3312,9 @@ function renderHomeDashboard() {
   const perPersonSum = splitSettings.spot || splitSettings.other
     ? Math.round(totalAmount / memberCount)
     : totalAmount;
+  const budgetEl = document.getElementById("homeDashBudget");
+    if (budgetEl) budgetEl.textContent = `¥${perPersonSum.toLocaleString()}`;
+
 
   // 4. 持ち物進捗
   const packing = Array.isArray(currentPlan.packingItems) ? currentPlan.packingItems : [];
