@@ -2079,6 +2079,12 @@ navButtons.forEach((btn) => {
 
     if (targetId === "view-schedule") {
       initScheduleTab(currentPlan);
+    } else if (targetId === "view-home") {
+      initHomeTab(currentPlan);
+    }
+
+    if (targetId === "view-schedule") {
+      initScheduleTab(currentPlan);
     }
 
     if (targetId === "view-map") {
@@ -2130,6 +2136,18 @@ function initHomeTab(plan) {
   ensurePlanMembers(currentPlan);
   renderHomeMembers();
   renderHomeDashboard();
+
+  // ホームタブに戻ったときに最新の件数・金額を再集計
+  navButtons.forEach((btn) => {
+    if (btn.dataset.target === "view-home") {
+      btn.addEventListener("click", () => {
+        if (currentPlan) {
+          renderHomeMembers();
+          renderHomeDashboard();
+        }
+      });
+    }
+  });
 }
 
 function renderHomeMembers() {
@@ -3299,7 +3317,7 @@ function renderHomeDashboard() {
   const checked = packing.filter((x) => x.checked).length;
   const packingEl = document.getElementById("homeDashPacking");
   if (packingEl) packingEl.textContent = `${checked} / ${packing.length}`;
-//=============================================================
+  //=============================================================
   // 5. 共有メモの反映
   const memoInput = document.getElementById("homeTripMemoInput");
   if (memoInput) {
@@ -3308,7 +3326,7 @@ function renderHomeDashboard() {
   } catch (err) {
     console.error("renderHomeDashboard error:", err);
     }
-  }
+}
 
 (function setupHomeDashboardEvents() {
   const memoInput = document.getElementById("homeTripMemoInput");
@@ -3944,3 +3962,9 @@ window.TravelStorage = {
 
 // 初期描画
 renderPlanList();
+
+if (typeof currentPlan !== "undefined" && currentPlan) {
+  if (typeof ensurePlanMembers === "function") ensurePlanMembers(currentPlan);
+  if (typeof renderHomeMembers === "function") renderHomeMembers();
+  if (typeof renderHomeDashboard === "function") renderHomeDashboard();
+}
