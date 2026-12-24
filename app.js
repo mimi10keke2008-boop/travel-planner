@@ -2310,6 +2310,67 @@ function calcPerPersonAmount(amount, divisorCount, shouldSplit) {
   return amount;
 }
 //============================================================
+function calculateBudgetSummary(plan) {
+  const members = ensurePlanMembers(plan);
+  const memberCount = Math.max(1, members.length);
+
+  const splitSettings = plan.splitSettings || { move: false, spot: true, other: true };
+  const autoItems = collectAutoExpensesFromPlan(plan);
+  const otherItems = (plan.otherExpenses || []).map((item) => ({
+    ...item,
+    category: "other",
+    categoryLabel: "🛍️ その他出費",
+    shouldSplit: Boolean(splitSettings.other),
+    isAuto: false
+  }));
+
+  const allItems = [...autoItems, ...otherItems];
+
+  let moveTotal = 0;
+  let spotTotal = 0;
+  let otherTotal = 0;
+
+  let movePerPersonTotal = 0;
+  let spotPerPersonTotal = 0;
+  let otherPerPersonTotal = 0;
+
+  allItems.forEach((item) => {
+    const targetCount =
+      !item.isAuto && Array.isArray(item.payers) && item.payers.length > 0
+        ? item.payers.length
+        : memberCount;
+
+    const perPerson = calcPerPersonAmount(item.amount, targetCount, item.shouldSplit);
+    if (item.category === "move") {
+      moveTotal += item.amount;
+      movePerPersonTotal += perPerson;
+    } else if (item.category === "spot") {
+      spotTotal += item.amount;
+      spotPerPersonTotal += perPerson;
+    } else {
+      otherTotal += item.amount;
+      otherPerPersonTotal += perPerson;
+    }
+  });
+
+  const grandTotal = moveTotal + spotTotal + otherTotal;
+  const perPersonGrand = movePerPersonTotal + spotPerPersonTotal + otherPerPersonTotal;
+
+  return {
+    members,
+    memberCount,
+    allItems,
+    moveTotal,
+    spotTotal,
+    otherTotal,
+    movePerPersonTotal,
+    spotPerPersonTotal,
+    otherPerPersonTotal,
+    grandTotal,
+    perPersonGrand
+  };
+}
+
 function renderBudgetView() {
   if (!currentPlan) return;
   const listEl = document.getElementById("budgetExpenseList");
@@ -2334,47 +2395,17 @@ function renderBudgetView() {
   if (splitSpotEl) currentPlan.splitSettings.spot = splitSpotEl.checked;
   if (splitOtherEl) currentPlan.splitSettings.other = splitOtherEl.checked;
 
-  const autoItems = collectAutoExpensesFromPlan(currentPlan);
-  const otherItems = (currentPlan.otherExpenses || []).map((item) => ({
-    ...item,
-    category: "other",
-    categoryLabel: "🛍️ その他出費",
-    shouldSplit: Boolean(currentPlan.splitSettings.other),
-    isAuto: false
-  }));
-
-  const allItems = [...autoItems, ...otherItems];
-
-  let moveTotal = 0;
-  let spotTotal = 0;
-  let otherTotal = 0;
-
-  let movePerPersonTotal = 0;
-  let spotPerPersonTotal = 0;
-  let otherPerPersonTotal = 0;
-
-  allItems.forEach((item) => {
-    // その他出費で特定メンバーだけチェックされていた場合はその人数で割り勘
-    const targetCount =
-      !item.isAuto && Array.isArray(item.payers) && item.payers.length > 0
-        ? item.payers.length
-        : memberCount;
-
-    const perPerson = calcPerPersonAmount(item.amount, targetCount, item.shouldSplit);
-    if (item.category === "move") {
-      moveTotal += item.amount;
-      movePerPersonTotal += perPerson;
-    } else if (item.category === "spot") {
-      spotTotal += item.amount;
-      spotPerPersonTotal += perPerson;
-    } else {
-      otherTotal += item.amount;
-      otherPerPersonTotal += perPerson;
-    }
-  });
-
-  const grandTotal = moveTotal + spotTotal + otherTotal;
-  const perPersonGrand = movePerPersonTotal + spotPerPersonTotal + otherPerPersonTotal;
+  const {
+  allItems,
+  moveTotal,
+  spotTotal,
+  otherTotal,
+  movePerPersonTotal,
+  spotPerPersonTotal,
+  otherPerPersonTotal,
+  grandTotal,
+  perPersonGrand
+} = calculateBudgetSummary(currentPlan);
 
   document.getElementById("totalExpenseDisplay").textContent = `¥${grandTotal.toLocaleString()}`;
   document.getElementById("perPersonDisplay").textContent = `¥${perPersonGrand.toLocaleString()}`;
@@ -2454,6 +2485,7 @@ function renderBudgetView() {
       el.addEventListener("change", () => {
         renderBudgetView();
         saveState(plans);
+        if (typeof renderHomeDashboard === "function") renderHomeDashboard();
     });
    }
   });
@@ -3292,29 +3324,12 @@ function renderHomeDashboard() {
   const spotEl = document.getElementById("homeDashSpotCount");
   if (spotEl) spotEl.textContent = `${spotCount}件`;
 
-  // 3. 1人あたり予算（現在の設定で簡易集計）
-  const members = ensurePlanMembers(currentPlan);
-  const memberCount = Math.max(1, members.length);
-  const splitSettings = currentPlan.splitSettings || { move: false, spot: true, other: true };
-  let totalAmount = 0;
-
-  if (Array.isArray(currentPlan.spots)) {
-    currentPlan.spots.forEach((s) => {
-      totalAmount += Number(s.cost || s.price || s.amount || 0);
-    });
-  }
-  if (Array.isArray(currentPlan.otherExpenses)) {
-    currentPlan.otherExpenses.forEach((item) => {
-      totalAmount += Number(item.amount || 0);
-    });
-  }
-
-  const perPersonSum = splitSettings.spot || splitSettings.other
-    ? Math.round(totalAmount / memberCount)
-    : totalAmount;
-  const budgetEl = document.getElementById("homeDashPerPerson");
-    if (budgetEl) budgetEl.textContent = `¥${perPersonSum.toLocaleString()}`;
-
+  // 3. 1人あたり予算（予算ビューと同一ロジック）
+    const { perPersonGrand } = calculateBudgetSummary(currentPlan);
+    const budgetEl = document.getElementById("homeDashPerPerson");
+      if (budgetEl) {
+        budgetEl.textContent = `¥${Math.round(perPersonGrand).toLocaleString()}`;
+      }
 
   // 4. 持ち物進捗
   const packing = Array.isArray(currentPlan.packingItems) ? currentPlan.packingItems : [];

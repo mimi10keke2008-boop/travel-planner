@@ -1,6 +1,6 @@
 {
-  "name": "旅行プランナー",
-  "short_name": "旅行プランナー",
+  "name": "Travesia",
+  "short_name": "Travesia",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
