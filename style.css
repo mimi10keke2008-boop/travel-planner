@@ -2778,3 +2778,26 @@ body {
   line-height: 1.5;
   white-space: pre-line;
 }
+
+@media print {
+  /* 画面操作用のボタン・下部バー・入力フォームを消す */
+  .bottom-nav,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  /* 背景色を白にしてインク節約＋見やすくする */
+  body {
+    background: #fff !important;
+    padding-bottom: 0 !important;
+  }
+
+  /* カードの途中で変な改ページをさせない */
+  .expense-item-card,
+  .plan-card,
+  .schedule-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

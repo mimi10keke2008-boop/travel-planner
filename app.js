@@ -1,3 +1,20 @@
+const CACHE_NAME = "travesia-v1"; // ← ファイルを更新したら v2, v3 に上げる
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./style.css",
+  "./app.js",
+  "./manifest.json",
+  "./icon-192.png"
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+});
+
+let editingExpenseId = null;
 const STORAGE_KEY = "travel_planner_state_v1";
 
 // 初期プランデータ（必要に応じて追加・変更してください）
@@ -2447,16 +2464,44 @@ function renderBudgetView() {
         ${
           item.isAuto
             ? `<span style="font-size:11px; color:#888;">自動反映</span>`
-            : `<button type="button" class="btn-delete-expense" data-id="${item.id}">削除</button>`
+            : `<div style="display:flex; gap:6px;">
+                 <button type="button" class="btn-edit-expense" data-id="${item.id}">編集</button>
+                 <button type="button" class="btn-delete-expense" data-id="${item.id}">削除</button>
+               </div>`
         }
       </div>
       <div class="expense-item-title">${item.title}</div>
       <div class="expense-item-meta">
         <span>金額：<strong>¥${item.amount.toLocaleString()}</strong>（${splitLabel}）</span>
         <span>使用者：${payersText}</span>
+        ${item.memo ? `<span>メモ：${item.memo}</span>` : ""}
       </div>
     `;
     listEl.appendChild(card);
+  });
+
+  // 編集ボタンの処理を追加
+  listEl.querySelectorAll(".btn-edit-expense").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = Number(btn.dataset.id);
+      const target = (currentPlan.otherExpenses || []).find((x) => x.id === targetId);
+      if (!target) return;
+
+      editingExpenseId = targetId;
+
+      document.getElementById("expenseTitle").value = target.title || "";
+      document.getElementById("expenseAmount").value = target.amount || "";
+      const memoEl = document.getElementById("expenseMemo");
+      if (memoEl) memoEl.value = target.memo || "";
+
+      renderPayerCheckboxes();
+      const payers = Array.isArray(target.payers) ? target.payers : [];
+      document.querySelectorAll("#payerCheckboxGroup input[type='checkbox']").forEach((cb) => {
+        cb.checked = payers.length === 0 || payers.includes(cb.value);
+      });
+
+      document.getElementById("expenseFormCard")?.classList.remove("is-hidden");
+    });
   });
 
   listEl.querySelectorAll(".btn-delete-expense").forEach((btn) => {
@@ -2467,6 +2512,7 @@ function renderBudgetView() {
       );
       saveState(plans);
       renderBudgetView();
+      if (typeof renderHomeDashboard === "function") renderHomeDashboard();
     });
   });
 }
@@ -2502,6 +2548,7 @@ function renderBudgetView() {
       expenseForm.reset();
     });
   }
+  
   if (expenseForm && formCard) {
     expenseForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -2509,6 +2556,7 @@ function renderBudgetView() {
 
       const title = document.getElementById("expenseTitle").value.trim();
       const amount = Number(document.getElementById("expenseAmount").value);
+      const memo = (document.getElementById("expenseMemo")?.value || "").trim();
       const payers = Array.from(
         document.querySelectorAll('input[name="payers"]:checked')
       ).map((cb) => cb.value);
@@ -2516,17 +2564,32 @@ function renderBudgetView() {
       if (!title || amount < 0) return;
 
       if (!currentPlan.otherExpenses) currentPlan.otherExpenses = [];
-      currentPlan.otherExpenses.push({
-        id: Date.now(),
-        title,
-        amount,
-        payers: payers.length > 0 ? payers : [...ensurePlanMembers(currentPlan)]
-      });
+      const resolvedPayers = payers.length > 0 ? payers : [...ensurePlanMembers(currentPlan)];
+
+      if (editingExpenseId !== null) {
+        const target = currentPlan.otherExpenses.find((x) => x.id === editingExpenseId);
+        if (target) {
+          target.title = title;
+          target.amount = amount;
+          target.memo = memo;
+          target.payers = resolvedPayers;
+        }
+        editingExpenseId = null;
+      } else {
+        currentPlan.otherExpenses.push({
+          id: Date.now(),
+          title,
+          amount,
+          memo,
+          payers: resolvedPayers
+        });
+      }
 
       expenseForm.reset();
       formCard.classList.add("is-hidden");
       saveState(plans);
       renderBudgetView();
+      if (typeof renderHomeDashboard === "function") renderHomeDashboard();
     });
   }
 
