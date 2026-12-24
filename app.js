@@ -3312,7 +3312,7 @@ function renderHomeDashboard() {
   const perPersonSum = splitSettings.spot || splitSettings.other
     ? Math.round(totalAmount / memberCount)
     : totalAmount;
-  const budgetEl = document.getElementById("homeDashBudget");
+  const budgetEl = document.getElementById("homeDashPerPerson");
     if (budgetEl) budgetEl.textContent = `¥${perPersonSum.toLocaleString()}`;
 
 
