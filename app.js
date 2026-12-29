@@ -77,23 +77,28 @@ const navButtons = document.querySelectorAll(".nav-tile");
 const views = document.querySelectorAll(".view");
 
 function navigateToView(viewName) {
-  const btn = document.querySelector(`.nav-tile[data-view="${viewName}"]`);
+  const labelMap = {
+    spots: ["マップ", "スポット"],
+    moves: ["移動"],
+    schedule: ["スケジュール"],
+    budget: ["費用"],
+    packing: ["持ち物"],
+    memories: ["写真"],
+    home: ["ホーム"]
+  };
+
+  const labels = labelMap[viewName] || [viewName];
+  const tiles = [...document.querySelectorAll(".nav-tile")];
+  const btn = tiles.find((el) => {
+    const aria = (el.getAttribute("aria-label") || "").trim();
+    return labels.includes(aria) || labels.includes(el.dataset.view);
+  });
+
   if (btn) {
     btn.click();
     return;
   }
-
-  // もし data-view がない場合のフォールバック（実際のIDに合わせて確認）
-  const targetId = `view-${viewName}`;
-  const targetView = document.getElementById(targetId);
-  if (!targetView) return; // 見つからない時は全消ししない
-
-  navButtons.forEach((b) => {
-    b.classList.toggle("is-active", b.dataset.view === viewName);
-  });
-  views.forEach((view) => {
-    view.classList.toggle("is-hidden", view !== targetView);
-  });
+  console.warn("遷移先の nav-tile が見つかりません:", viewName);
 }
 
 const LINK_VIEW_MAP = {
