@@ -77,12 +77,22 @@ const navButtons = document.querySelectorAll(".nav-tile");
 const views = document.querySelectorAll(".view");
 
 function navigateToView(viewName) {
-  navButtons.forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.view === viewName);
+  const btn = document.querySelector(`.nav-tile[data-view="${viewName}"]`);
+  if (btn) {
+    btn.click();
+    return;
+  }
+
+  // もし data-view がない場合のフォールバック（実際のIDに合わせて確認）
+  const targetId = `view-${viewName}`;
+  const targetView = document.getElementById(targetId);
+  if (!targetView) return; // 見つからない時は全消ししない
+
+  navButtons.forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.view === viewName);
   });
   views.forEach((view) => {
-    const targetId = `view-${viewName}`; // 例: view-spots, view-moves
-    view.classList.toggle("is-hidden", view.id !== targetId);
+    view.classList.toggle("is-hidden", view !== targetView);
   });
 }
 
