@@ -1,5 +1,44 @@
 function confirmDelete(itemName = "この項目") {
-  return window.confirm(`「${itemName}」を削除しますか？\nこの操作は元に戻せません。`);
+  return new Promise((resolve) => {
+    // 二重表示防止
+    document.querySelector(".travesia-confirm-backdrop")?.remove();
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "travesia-confirm-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+
+    backdrop.innerHTML = `
+      <div class="travesia-confirm-dialog">
+        <p class="travesia-confirm-title">「${escapeHtml(itemName)}」を削除しますか？</p>
+        <p class="travesia-confirm-sub">この操作は元に戻せません。</p>
+        <div class="travesia-confirm-actions">
+          <button type="button" class="travesia-btn-cancel">キャンセル</button>
+          <button type="button" class="travesia-btn-danger">削除する</button>
+        </div>
+      </div>
+    `;
+
+    const cleanup = (result) => {
+      document.removeEventListener("keydown", onKeyDown);
+      backdrop.remove();
+      resolve(result);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") cleanup(false);
+    };
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) cleanup(false);
+    });
+    backdrop.querySelector(".travesia-btn-cancel").addEventListener("click", () => cleanup(false));
+    backdrop.querySelector(".travesia-btn-danger").addEventListener("click", () => cleanup(true));
+    document.addEventListener("keydown", onKeyDown);
+
+    document.body.appendChild(backdrop);
+    backdrop.querySelector(".travesia-btn-cancel").focus();
+  });
 }
 
 const CACHE_NAME = "travesia-v1"; // ← ファイルを更新したら v2, v3 に上げる
@@ -377,46 +416,15 @@ function buildPlanCard(plan, options = {}) {
   deleteBtn.setAttribute("aria-label", `${plan.title} を削除`);
   deleteBtn.appendChild(createTrashIcon());
 
-  deleteBtn.addEventListener("click", (e) => {
+  deleteBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
-    if (card.querySelector(".plan-confirm-bar")) return;
 
-    infoEl.classList.add("is-hidden");
-    rightWrap.classList.add("is-hidden");
+    const ok = await confirmDelete(plan.title || "このプラン");
+      if (!ok) return;
 
-    const confirmBar = document.createElement("div");
-    confirmBar.className = "plan-confirm-bar";
-
-    const msg = document.createElement("span");
-    msg.className = "plan-confirm-msg";
-    msg.textContent = "削除しますか？";
-
-    const cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "plan-cancel-btn";
-    cancelBtn.textContent = "キャンセル";
-    cancelBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      confirmBar.remove();
-      infoEl.classList.remove("is-hidden");
-      rightWrap.classList.remove("is-hidden");
-    });
-
-    const okBtn = document.createElement("button");
-    okBtn.type = "button";
-    okBtn.className = "plan-confirm-ok-btn";
-    okBtn.textContent = "削除";
-    okBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      plans = plans.filter((item) => item.id !== plan.id);
-      saveState(plans);
-      renderPlanList();
-    });
-
-    confirmBar.appendChild(msg);
-    confirmBar.appendChild(cancelBtn);
-    confirmBar.appendChild(okBtn);
-    card.appendChild(confirmBar);
+        plans = plans.filter((item) => item.id !== plan.id);
+        saveState(plans);
+        renderPlanList();
   });
 
   card.addEventListener("click", () => {
