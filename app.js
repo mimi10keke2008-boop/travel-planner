@@ -1,3 +1,7 @@
+function confirmDelete(itemName = "この項目") {
+  return window.confirm(`「${itemName}」を削除しますか？\nこの操作は元に戻せません。`);
+}
+
 const CACHE_NAME = "travesia-v1"; // ← ファイルを更新したら v2, v3 に上げる
 const ASSETS = [
   "./",
@@ -71,6 +75,21 @@ const headerPlanTitle = document.getElementById("headerPlanTitle");
 const tripSummary = document.getElementById("tripSummary");
 const navButtons = document.querySelectorAll(".nav-tile");
 const views = document.querySelectorAll(".view");
+
+function navigateToView(viewName) {
+  navButtons.forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.view === viewName);
+  });
+  views.forEach((view) => {
+    const targetId = `view-${viewName}`; // 例: view-spots, view-moves
+    view.classList.toggle("is-hidden", view.id !== targetId);
+  });
+}
+
+const LINK_VIEW_MAP = {
+  spot: { label: "スポットへ", view: "spots" },
+  move: { label: "移動へ", view: "moves" }
+};
 
 // カレンダー状態
 const today = new Date();
@@ -1182,22 +1201,34 @@ function renderScheduleForDate(dateStr) {
     const actions = document.createElement("div");
     actions.className = "sched-event-actions";
 
+    const linkTarget = getScheduleLinkTarget(item);
     const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "sched-item-edit";
-    editBtn.textContent = "編集";
-    editBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      schedStartInput.value = item.startTime || "";
-      schedEndInput.value = item.endTime || "";
-      schedTextInput.value = item.text;
-      currentPlan.schedules[dateStr] = (currentPlan.schedules[dateStr] || []).filter(
-        (entry) => entry.id !== item.id
-      );
-      saveState(plans);
-      renderScheduleForDate(dateStr);
-      schedTextInput.focus();
-    });
+      editBtn.type = "button";
+
+      if (linkTarget) {
+        editBtn.className = "sched-item-link";
+          editBtn.textContent = linkTarget.label; // 「スポットへ」「移動へ」
+          editBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            navigateToView(linkTarget.view);
+            // 必要ならここで対象IDを保存してハイライト
+          });
+        } else {
+          editBtn.className = "sched-item-edit";
+          editBtn.textContent = "編集";
+          editBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            schedStartInput.value = item.startTime || "";
+            schedEndInput.value = item.endTime || "";
+            schedTextInput.value = item.text;
+            currentPlan.schedules[dateStr] = (currentPlan.schedules[dateStr] || []).filter(
+              (entry) => entry.id !== item.id
+            );
+            saveState(plans);
+            renderScheduleForDate(dateStr);
+            schedTextInput.focus();
+          });
+        }
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -1297,6 +1328,17 @@ schedNextMonthBtn.addEventListener("click", () => {
   }
   renderScheduleCalendar();
 });
+
+function getScheduleLinkTarget(item) {
+  if (!item) return null;
+  if (item.sourceType === "spot" || item.linkedType === "spot" || item.spotId) {
+    return { view: "spots", label: "スポットへ", id: item.spotId ?? item.sourceId ?? null };
+  }
+  if (item.sourceType === "move" || item.linkedType === "move" || item.moveId) {
+    return { view: "moves", label: "移動へ", id: item.moveId ?? item.sourceId ?? null };
+  }
+  return null;
+}
 
 // ==========================================
 // マップ（スポット）機能 ＋ スケジュール自動連携
@@ -2507,6 +2549,8 @@ function renderBudgetView() {
   listEl.querySelectorAll(".btn-delete-expense").forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetId = Number(btn.dataset.id);
+      const target = (currentPlan.otherExpenses || []).find((x) => x.id === targetId);
+      if (!confirmDelete(target?.title || "この出費")) return;
       currentPlan.otherExpenses = (currentPlan.otherExpenses || []).filter(
         (x) => x.id !== targetId
       );
@@ -2804,7 +2848,11 @@ function renderPackingChecklist() {
     delBtn.className = "packing-delete-btn";
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
-      currentPlan.packingItems = (currentPlan.packingItems || []).filter((x) => x.id !== item.id);
+      if (!confirmDelete(item.name || item.title || "この持ち物")) return;
+
+      currentPlan.packingItems = (currentPlan.packingItems || []).filter(
+       (x) => x.id !== item.id
+      );
       saveState(plans);
       renderPackingChecklist();
     });
@@ -3135,6 +3183,7 @@ function renderMemoryList() {
     delBtn.className = "packing-delete-btn";
     delBtn.textContent = "削除";
     delBtn.addEventListener("click", () => {
+      if (!confirmDelete(mem.title || "この思い出")) return;
       currentPlan.memories = (currentPlan.memories || []).filter((x) => x.id !== mem.id);
       saveState(plans);
       renderMemoryList();
