@@ -420,11 +420,11 @@ function buildPlanCard(plan, options = {}) {
     e.stopPropagation();
 
     const ok = await confirmDelete(plan.title || "このプラン");
-      if (!ok) return;
+    if (!ok) return;
 
-        plans = plans.filter((item) => item.id !== plan.id);
-        saveState(plans);
-        renderPlanList();
+    plans = plans.filter((item) => item.id !== plan.id);
+    saveState(plans);
+    renderPlanList();
   });
 
   card.addEventListener("click", () => {
@@ -2570,18 +2570,18 @@ function renderBudgetView() {
   });
 
   listEl.querySelectorAll(".btn-delete-expense").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = Number(btn.dataset.id);
-      const target = (currentPlan.otherExpenses || []).find((x) => x.id === targetId);
-      if (!confirmDelete(target?.title || "この出費")) return;
-      currentPlan.otherExpenses = (currentPlan.otherExpenses || []).filter(
-        (x) => x.id !== targetId
-      );
-      saveState(plans);
-      renderBudgetView();
-      if (typeof renderHomeDashboard === "function") renderHomeDashboard();
-    });
+  btn.addEventListener("click", async () => {
+    const targetId = Number(btn.dataset.id);
+    const target = (currentPlan.otherExpenses || []).find((x) => x.id === targetId);
+    const ok = await confirmDelete(target?.title || "この出費");
+    if (!ok) return;
+
+    currentPlan.otherExpenses = (currentPlan.otherExpenses || []).filter((x) => x.id !== targetId);
+    saveState(plans);
+    renderBudgetView();
+    if (typeof renderHomeDashboard === "function") renderHomeDashboard();
   });
+});
 }
 
 (function setupBudgetEvents() {
@@ -2870,15 +2870,16 @@ function renderPackingChecklist() {
     delBtn.type = "button";
     delBtn.className = "packing-delete-btn";
     delBtn.textContent = "削除";
-    delBtn.addEventListener("click", () => {
-      if (!confirmDelete(item.name || item.title || "この持ち物")) return;
+    delBtn.addEventListener("click", async () => {
+    const ok = await confirmDelete(item.name || item.title || "この持ち物");
+    if (!ok) return;
 
-      currentPlan.packingItems = (currentPlan.packingItems || []).filter(
-       (x) => x.id !== item.id
-      );
-      saveState(plans);
-      renderPackingChecklist();
-    });
+    currentPlan.packingItems = (currentPlan.packingItems || []).filter(
+      (x) => x.id !== item.id
+    );
+    saveState(plans);
+    renderPackingChecklist();
+  });
 
     actionsDiv.appendChild(editBtn);
     actionsDiv.appendChild(delBtn);
@@ -3205,12 +3206,14 @@ function renderMemoryList() {
     delBtn.type = "button";
     delBtn.className = "packing-delete-btn";
     delBtn.textContent = "削除";
-    delBtn.addEventListener("click", () => {
-      if (!confirmDelete(mem.title || "この思い出")) return;
-      currentPlan.memories = (currentPlan.memories || []).filter((x) => x.id !== mem.id);
-      saveState(plans);
-      renderMemoryList();
-    });
+    delBtn.addEventListener("click", async () => {
+    const ok = await confirmDelete(mem.title || "この思い出");
+    if (!ok) return;
+
+    currentPlan.memories = (currentPlan.memories || []).filter((x) => x.id !== mem.id);
+    saveState(plans);
+    renderMemoryList();
+  });
 
     actionsDiv.appendChild(editBtn);
     actionsDiv.appendChild(delBtn);
